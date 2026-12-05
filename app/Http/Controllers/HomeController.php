@@ -34,13 +34,13 @@ class HomeController extends Controller
                 'cta' => 'Eksplor Aksesoris'
             ]
         ];
-        $categories = Kategori::all();
+        $categories = Kategori::aktif()->get();;
         
         // Mengambil 4 produk terbaru sebagai "Produk Terpopuler" simulasi
-        $popularProducts = Produk::latest()->take(4)->get();
+        $popularProducts = Produk::aktif() ->whereHas('category', function ($query) { $query->aktif(); }) ->latest() ->take(4) ->get();
         
         // Mengelompokkan produk berdasarkan kategori
-        $productsByCategory = Kategori::with('produk')->get(); 
+        $productsByCategory = Kategori::aktif() ->with(['produk' => function ($query) { $query->aktif(); }]) ->get(); 
 
         // Menghitung jumlah isi keranjang user yang sedang login
         $cartCount = 0;
@@ -56,19 +56,40 @@ class HomeController extends Controller
 
         $heroes = Hero::orderBy('urutan', 'asc')->get();
 
-        return view('welcome', compact('heroes', 'heroSlides','categories', 'popularProducts', 'productsByCategory', 'cartCount'));
+        $cartQuantities = [];
+
+        if (session('user_logged_in') && session('username')) {
+            $pengguna = Pengguna::where('username', session('username'))->first();
+            if ($pengguna) {
+                $keranjang = Keranjang::where('user_id', $pengguna->user_id)->first();
+                if ($keranjang) {
+                    $cartQuantities = ItemKeranjang::where('cart_id', $keranjang->cart_id)
+                        ->pluck('jumlah', 'product_id')
+                        ->toArray();
+                }
+            }
+        }
+
+        return view('welcome', compact('heroes', 'heroSlides','categories', 'popularProducts', 'productsByCategory', 'cartCount', 'cartQuantities'));
     }
 
     //  FUNGSI MENAMBAH KE KERANJANG
    public function addToCart(Request $request, $product_id)
     {
-        if (!session('user_logged_in')) {
+       if (!session('user_logged_in')) {
             return redirect()->route('login')->with('error', 'Silakan masuk terlebih dahulu untuk berbelanja.');
         }
 
-        // Validasi input jumlah dari modal box
+        // Ambil produk aktif dan pastikan tersedia
+        $produk = Produk::aktif()->findOrFail($product_id);
+
+        if ($produk->stok < 1) {
+            return back()->with('error', 'Maaf, stok produk sedang habis.');
+        }
+
+        // Validasi input jumlah maksimal sesuai stok produk
         $request->validate([
-            'jumlah' => 'required|integer|min:1'
+            'jumlah' => 'required|integer|min:1|max:' . $produk->stok,
         ]);
 
         $pengguna = Pengguna::where('username', session('username'))->firstOrFail();
@@ -79,43 +100,75 @@ class HomeController extends Controller
 
         // Cek apakah produk ini sudah ada di keranjang milik user
         $item = ItemKeranjang::where('cart_id', $keranjang->cart_id)
-                             ->where('product_id', $product_id)
-                             ->first();
+                            ->where('product_id', $product_id)
+                            ->first();
 
-        if ($item) {
-            // Jika produk sudah ada di keranjang, tambahkan jumlahnya saja
-            $item->jumlah += $request->jumlah;
-            $item->save();
+        if ($request->input('mode') === 'set') {
+            // DARI MODAL: Langsung set total jumlah akhir sesuai input modal
+            if ($item) {
+                $item->jumlah = $request->jumlah;
+                $item->save();
+            } else {
+                ItemKeranjang::create([
+                    'cart_id'    => $keranjang->cart_id,
+                    'product_id' => $product_id,
+                    'jumlah'     => $request->jumlah,
+                ]);
+            }
         } else {
-            // Jika belum ada, buat entri baru
-            ItemKeranjang::create([
-                'cart_id' => $keranjang->cart_id,
-                'product_id' => $product_id,
-                'jumlah' => $request->jumlah
-            ]);
+            // DARI DETAIL PRODUK: Tambahkan ke jumlah yang sudah ada & cek batas stok
+            $existingQty = $item ? $item->jumlah : 0;
+            $totalBaru = $existingQty + $request->jumlah;
+
+            if ($totalBaru > $produk->stok) {
+                return back()->with('error', 'Total jumlah di keranjang melebihi stok tersedia (' . $produk->stok . ' pcs).');
+            }
+
+            if ($item) {
+                $item->jumlah = $totalBaru;
+                $item->save();
+            } else {
+                ItemKeranjang::create([
+                    'cart_id'    => $keranjang->cart_id,
+                    'product_id' => $product_id,
+                    'jumlah'     => $request->jumlah,
+                ]);
+            }
         }
 
-        return back()->with('success', 'Produk berhasil ditambahkan ke keranjang!');
+        return back()->with('success', 'Keranjang belanja berhasil diperbarui!');
     }
     
     public function showProduct($product_id)
     {
-        // Ambil data produk berdasarkan product_id beserta relasi kategorinya
-        // Pastikan nama relasi kategori di Model Produk Anda sesuai, misalnya 'category'
-        $product = Produk::with('category')->where('product_id', $product_id)->firstOrFail();
-        
-        // Menghitung jumlah isi keranjang untuk badge navbar
+       $product = Produk::aktif()
+        ->with('category')
+        ->where('product_id', $product_id)
+        ->firstOrFail();
+
         $cartCount = 0;
+        $inCartQty = 0;
+
         if (session('user_logged_in')) {
             $pengguna = Pengguna::where('username', session('username'))->first();
             if ($pengguna) {
                 $keranjang = Keranjang::where('user_id', $pengguna->user_id)->first();
                 if ($keranjang) {
                     $cartCount = ItemKeranjang::where('cart_id', $keranjang->cart_id)->count();
+                    $inCartQty = (int) ItemKeranjang::where('cart_id', $keranjang->cart_id)
+                        ->where('product_id', $product->product_id)
+                        ->value('jumlah');
                 }
             }
         }
 
-        return view('product-detail', compact('product', 'cartCount'));
+        // Nilai default input: jumlah di keranjang jika sudah ada, atau 1 jika belum
+        if ($product->stok < 1) {
+            $initialQty = 0;
+        } else {
+            $initialQty = $inCartQty > 0 ? min($inCartQty, $product->stok) : 1;
+        }
+
+        return view('product-detail', compact('product', 'cartCount', 'inCartQty', 'initialQty'));
     }
 }

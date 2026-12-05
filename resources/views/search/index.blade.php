@@ -53,7 +53,7 @@
                         <a href="{{ route('home') }}">
                             @if($konfig && $konfig->alamat_logo)
                                 <!-- Menampilkan Gambar Logo jika URL diisi -->
-                                <img src="{{ $konfig->alamat_logo }}" alt="{{ $namaToko }}" class="h-8 w-auto object-contain">
+                                <img src="{{ $konfig->alamat_logo }}" alt="{{ $namaToko }}" class="h-24 w-auto object-contain">
                             @else
                                 <!-- Fallback Teks jika Logo kosong -->
                                 <span class="text-2xl font-bold text-primary tracking-tight">{{ $namaToko }}</span>

@@ -14,11 +14,12 @@ use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\AdminBlockchainController;
 use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\ProfileController;
+
 
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/product/{product_id}', [HomeController::class, 'showProduct'])->name('product.show');
-Route::post('/cart/add/{product_id}', [HomeController::class, 'addToCart'])->name('cart.add');
 Route::get('/orders', [\App\Http\Controllers\OrderController::class, 'index'])->name('orders.index');
 Route::get('/orders/{order_id}/track', [OrderController::class, 'track'])->name('orders.track');
 Route::get('/api/locations', [CartController::class, 'searchLocation'])->name('api.locations');
@@ -50,6 +51,7 @@ Route::prefix('admin/dashboard')
         // Profil Toko
         Route::get('/profile', [ConfigurationController::class, 'editToko'])->name('profile');
         Route::put('/profile/update', [ConfigurationController::class, 'updateToko'])->name('profile.update');
+        
 
         Route::post('/hero/store', [ConfigurationController::class, 'storeHero'])->name('hero.store');
         Route::delete('/hero/{id}/destroy', [ConfigurationController::class, 'destroyHero'])->name('hero.destroy');
@@ -95,6 +97,8 @@ Route::get('/auth/google/callback', [UserAuthController::class, 'handleGoogleCal
 // Rute Lengkapi Profil
 Route::get('/register/complete', [UserAuthController::class, 'showCompleteRegister'])->name('register.complete');
 Route::post('/register/complete', [UserAuthController::class, 'storeCompleteRegister'])->name('register.complete.post');
+Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
 // Tampilkan halaman login
 Route::get('/login', function () {
@@ -112,6 +116,7 @@ Route::post('/logout', function (Request $request) {
 
 // Cart, Order, dan Payment
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::post('/cart/add/{product_id}', [HomeController::class, 'addToCart'])->name('cart.add');
 Route::patch('/cart/{item_cart_id}', [CartController::class, 'update'])->name('cart.update');
 Route::delete('/cart/{item_cart_id}', [CartController::class, 'destroy'])->name('cart.destroy');
 Route::post('/checkout', [OrderController::class, 'processCheckout'])->name('checkout.process');

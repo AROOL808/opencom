@@ -1,3 +1,16 @@
+@php
+    // Ambil data konfigurasi dari database
+    $konfig = \App\Models\Konfigurasi::first();
+    
+    // Set fallback default jika kosong
+    $fontName = $konfig->alamat_font ?? 'Inter';
+    $primaryColor = $konfig->warna_item ?? '#4F46E5';
+    $navColor = $konfig->warna_navigator ?? '#ffffff';
+    $bgColor = $konfig->warna_background ?? '#f9fafb';
+    $textColor = $konfig->warna_font ?? '#1f2937';
+    $namaToko = $konfig->nama_toko ?? 'OpenCom.';
+    $alamat = $konfig->alamat_toko ?? '-';
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -6,15 +19,39 @@
     <title>{{ $product->nama_produk }} - OpenCom</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        tailwind.config = { theme: { extend: { colors: { primary: '#4F46E5', secondary: '#111827' } } } }
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"{{ $fontName }}"', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '{{ $primaryColor }}',
+                        customBg: '{{ $bgColor }}',
+                        customNav: '{{ $navColor }}',
+                        customText: '{{ $textColor }}'
+                    }
+                }
+            }
+        }
     </script>
+    <style>
+        input[type="number"].no-spinner::-webkit-inner-spin-button,
+        input[type="number"].no-spinner::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"].no-spinner {
+            -moz-appearance: textfield;
+        }
+    </style>
 </head>
 <body class="bg-gray-50 text-gray-900 font-sans antialiased flex flex-col min-h-screen">
 
     <!-- Navbar Sederhana -->
     <header class="bg-white border-b border-gray-200 sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-            <a href="{{ route('home') }}" class="text-2xl font-bold text-primary">OpenCom.</a>
+            <a href="{{ route('home') }}" class="text-2xl font-bold text-primary">{{$namaToko}}.</a>
             
             <div class="flex items-center space-x-6">
                 <!-- Icon Cart -->
@@ -116,30 +153,68 @@
                     <div class="border-t border-gray-100 my-6"></div>
 
                     <!-- Form Keranjang -->
-                    <form action="{{ route('cart.add', $product->product_id) }}" method="POST" class="space-y-4">
+                    <form id="detailCartForm" action="{{ route('cart.add', $product->product_id) }}" method="POST" class="space-y-4">
                         @csrf
+                        <input type="hidden" name="mode" value="set">
                         
                         <div class="flex flex-col sm:flex-row gap-4">
-                            <!-- Input Kuantitas (Hanya aktif jika stok > 0) -->
+                            <!-- Input Kuantitas -->
                             <div class="flex-shrink-0">
-                                <label class="block text-sm font-semibold text-gray-700 mb-2">Jumlah</label>
+                                <label for="detailQtyInput" class="block text-sm font-semibold text-gray-700 mb-2">Jumlah</label>
                                 <div class="flex items-center border border-gray-300 rounded-xl overflow-hidden w-32 h-12 shadow-sm">
-                                    <button type="button" onclick="decrementQty()" class="px-4 bg-gray-50 text-gray-600 hover:bg-gray-200 h-full font-bold transition {{ $product->stok == 0 ? 'opacity-50 cursor-not-allowed' : '' }}" {{ $product->stok == 0 ? 'disabled' : '' }}>-</button>
+                                    <button type="button"
+                                            id="detailBtnDec"
+                                            {{ ($initialQty <= 1 || $product->stok < 1) ? 'disabled' : '' }}
+                                            class="px-4 bg-gray-50 text-gray-600 hover:bg-gray-200 h-full font-bold transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-gray-50">
+                                        -
+                                    </button>
                                     
-                                    <input type="number" name="jumlah" id="inputQty" value="{{ $product->stok > 0 ? 1 : 0 }}" min="1" max="{{ $product->stok }}" class="w-full text-center border-0 focus:ring-0 p-0 h-full outline-none font-semibold text-gray-800" readonly>
+                                    <input type="number"
+                                        name="jumlah"
+                                        id="detailQtyInput"
+                                        value="{{ $initialQty }}"
+                                        min="1"
+                                        max="{{ max($product->stok, 1) }}"
+                                        {{ $product->stok < 1 ? 'disabled' : '' }}
+                                        class="no-spinner w-full text-center border-0 focus:ring-0 p-0 h-full outline-none font-semibold text-gray-800 disabled:bg-gray-100 disabled:text-gray-400">
                                     
-                                    <button type="button" onclick="incrementQty({{ $product->stok }})" class="px-4 bg-gray-50 text-gray-600 hover:bg-gray-200 h-full font-bold transition {{ $product->stok == 0 ? 'opacity-50 cursor-not-allowed' : '' }}" {{ $product->stok == 0 ? 'disabled' : '' }}>+</button>
+                                    <button type="button"
+                                            id="detailBtnInc"
+                                            {{ ($initialQty >= $product->stok || $product->stok < 1) ? 'disabled' : '' }}
+                                            class="px-4 bg-gray-50 text-gray-600 hover:bg-gray-200 h-full font-bold transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-gray-50">
+                                        +
+                                    </button>
                                 </div>
                             </div>
 
                             <!-- Tombol Submit -->
                             <div class="flex-grow flex items-end">
-                                <button type="submit" class="w-full h-12 bg-primary hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition duration-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed" {{ $product->stok == 0 ? 'disabled' : '' }}>
+                                <button type="submit"
+                                        class="w-full h-12 bg-primary hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition duration-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                        {{ $product->stok < 1 ? 'disabled' : '' }}>
                                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                                    {{ $product->stok > 0 ? 'Masukkan Keranjang' : 'Stok Kosong' }}
+                                    @if($product->stok < 1)
+                                        Stok Kosong
+                                    @elseif($inCartQty > 0)
+                                        Perbarui Keranjang
+                                    @else
+                                        Masukkan Keranjang
+                                    @endif
                                 </button>
                             </div>
                         </div>
+
+                        <!-- Keterangan Jika Produk Sudah Ada di Keranjang -->
+                        @if($inCartQty > 0 && $product->stok > 0)
+                            <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                Nilai yang terlihat saat ini sudah termasuk <span class="font-bold">{{ $inCartQty }} pcs</span> yang ada di keranjang Anda.
+                            </p>
+                        @endif
+
+                        <!-- Peringatan Clipping Saat Input Melebihi Stok -->
+                        <p id="detailClipNotice" class="hidden text-xs text-red-600 font-medium">
+                            Maksimal pembelian sesuai stok tersedia ({{ $product->stok }} pcs).
+                        </p>
                     </form>
                     
                 </div>
@@ -149,22 +224,94 @@
 
     <!-- Script Kuantitas -->
     <script>
-        function incrementQty(maxStok) {
-            let input = document.getElementById('inputQty');
-            let currentVal = parseInt(input.value);
-            if (currentVal < maxStok) {
-                input.value = currentVal + 1;
-            } else {
-                alert('Maksimal pembelian sesuai stok tersedia!');
-            }
-        }
+        document.addEventListener('DOMContentLoaded', function () {
+            const form = document.getElementById('detailCartForm');
+            if (!form) return;
 
-        function decrementQty() {
-            let input = document.getElementById('inputQty');
-            if (parseInt(input.value) > 1) {
-                input.value = parseInt(input.value) - 1;
+            const stokTersedia = {{ (int) $product->stok }};
+            const inputQty = document.getElementById('detailQtyInput');
+            const btnDec = document.getElementById('detailBtnDec');
+            const btnInc = document.getElementById('detailBtnInc');
+            const clipNotice = document.getElementById('detailClipNotice');
+
+            function syncButtons(val) {
+                btnDec.disabled = val <= 1 || stokTersedia < 1;
+                btnInc.disabled = val >= stokTersedia || stokTersedia < 1;
             }
-        }
+
+            btnInc.addEventListener('click', function () {
+                if (stokTersedia < 1) return;
+                const current = parseInt(inputQty.value, 10) || 1;
+                if (current < stokTersedia) {
+                    const next = current + 1;
+                    inputQty.value = next;
+                    clipNotice.classList.add('hidden');
+                    syncButtons(next);
+                }
+            });
+
+            btnDec.addEventListener('click', function () {
+                if (stokTersedia < 1) return;
+                const current = parseInt(inputQty.value, 10) || 1;
+                if (current > 1) {
+                    const next = current - 1;
+                    inputQty.value = next;
+                    clipNotice.classList.add('hidden');
+                    syncButtons(next);
+                }
+            });
+
+            inputQty.addEventListener('input', function () {
+                inputQty.value = inputQty.value.replace(/[^0-9]/g, '');
+
+                if (inputQty.value === '') {
+                    clipNotice.classList.add('hidden');
+                    syncButtons(1);
+                    return;
+                }
+
+                let val = parseInt(inputQty.value, 10);
+
+                if (val > stokTersedia) {
+                    val = stokTersedia;
+                    inputQty.value = stokTersedia;
+                    clipNotice.classList.remove('hidden');
+                } else if (val < 1) {
+                    val = 1;
+                    inputQty.value = 1;
+                    clipNotice.classList.add('hidden');
+                } else {
+                    clipNotice.classList.add('hidden');
+                }
+
+                syncButtons(val);
+            });
+
+            function finalizeQty() {
+                if (stokTersedia < 1) return false;
+
+                let val = parseInt(inputQty.value, 10);
+                if (isNaN(val) || val < 1) {
+                    val = 1;
+                    clipNotice.classList.add('hidden');
+                } else if (val > stokTersedia) {
+                    val = stokTersedia;
+                    clipNotice.classList.remove('hidden');
+                }
+
+                inputQty.value = val;
+                syncButtons(val);
+                return true;
+            }
+
+            inputQty.addEventListener('blur', finalizeQty);
+
+            form.addEventListener('submit', function (e) {
+                if (!finalizeQty()) {
+                    e.preventDefault();
+                }
+            });
+        });
     </script>
 </body>
 </html>

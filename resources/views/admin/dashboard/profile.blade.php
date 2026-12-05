@@ -19,7 +19,7 @@
             <!-- BAGIAN 1: Informasi Dasar -->
             <div>
                 <h2 class="text-xl font-bold text-gray-900 mb-4 border-b pb-2">Informasi Dasar Toko</h2>
-                <div class="space-y-6">
+                <div class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Nama Toko</label>
                         <input type="text" name="nama_toko" value="{{ old('nama_toko', $konfigurasi->nama_toko) }}" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none transition">
@@ -27,6 +27,22 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Alamat Lengkap Toko / Gudang</label>
                         <textarea name="alamat_toko" rows="3" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none transition">{{ old('alamat_toko', $konfigurasi->alamat_toko) }}</textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Nomor Telepon</label>
+                        <input type="text" name="nomor_telepon" value="{{ old('nomor_telepon', $konfigurasi->nomor_telepon) }}" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none transition">
+                    </div>
+                    <div class="mb-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                        <input type="text" name="email" value="{{ old('email', $konfigurasi->email) }}" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none transition">
+                    </div>
+                    <div class="mb-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Hari Buka</label>
+                       <input type="text" name="hari_buka" value="{{ old('hari_buka', $konfigurasi->hari_buka) }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none transition">
+                    </div>
+                    <div class="mb-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Jam Buka</label>
+                        <input type="text" name="jam_buka" value="{{ old('jam_buka', $konfigurasi->jam_buka) }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none transition">
                     </div>
                 </div>
             </div>

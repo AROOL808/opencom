@@ -9,6 +9,7 @@ use App\Models\Kategori;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Drivers\Gd\Driver;
+use App\Http\Controllers\CartController;
 
 class ItemController extends Controller
 {
@@ -16,8 +17,8 @@ class ItemController extends Controller
     public function index()
     {
         // Ambil data produk (beserta relasi kategorinya) dan data kategori
-        $products = Produk::with('category')->latest()->get();
-        $categories = Kategori::latest()->get();
+        $products = Produk::aktif()->with('category')->latest()->get();
+        $categories = Kategori::aktif()->latest()->get();
 
         return view('admin.dashboard.items', compact('products', 'categories'));
     }
@@ -38,8 +39,29 @@ class ItemController extends Controller
 
     public function destroyCategory($id)
     {
-        Kategori::findOrFail($id)->delete();
-        return back()->with('success', 'Kategori berhasil dihapus!');
+        DB::transaction(function () use ($id) {
+            $category = Kategori::where('tersedia', true)->findOrFail($id);
+
+            // 1. Soft delete kategori
+            $category->tersedia = false;
+            $category->save();
+
+            // 2. Ambil semua ID produk aktif dalam kategori ini
+            $productIds = Produk::where('category_id', $category->category_id)
+                ->where('tersedia', true)
+                ->pluck('product_id');
+
+            if ($productIds->isNotEmpty()) {
+                // 3. Soft delete seluruh produk dalam kategori tersebut
+                Produk::whereIn('product_id', $productIds)
+                    ->update(['tersedia' => false]);
+
+                // 4. Hapus produk terkait dari keranjang belanja aktif pembeli
+                CartController::whereIn('product_id', $productIds)->delete();
+            }
+        });
+
+        return back()->with('success', 'Kategori beserta seluruh produk di dalamnya berhasil dihapus!');
     }
 
     public function updateCategory(Request $request, $id)
@@ -102,16 +124,16 @@ class ItemController extends Controller
 
     public function destroyProduct($id)
     {
-        $product = Produk::findOrFail($id);
+        $product = Produk::where('tersedia', true)->findOrFail($id);
 
-        // Hapus file foto secara fisik dari storage jika ada
-        if ($product->alamat_foto && Storage::disk('public')->exists('products/' . $product->alamat_foto)) {
-            Storage::disk('public')->delete('products/' . $product->alamat_foto);
-        }
+        // Soft delete: ubah status tersedia menjadi false tanpa menghapus record & file foto fisik
+        $product->tersedia = false;
+        $product->save();
 
-        // Hapus data dari database
-        $product->delete();
-        return back()->with('success', 'Produk dan fotonya berhasil dihapus!');
+        // Opsional: hapus item ini dari keranjang aktif pembeli agar tidak ikut ter-checkout
+        CartController::where('product_id', $product->getKey())->delete();
+
+        return back()->with('success', 'Produk berhasil dihapus!');
     }
 
 

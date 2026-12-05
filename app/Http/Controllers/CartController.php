@@ -46,16 +46,35 @@ class CartController extends Controller
 
     public function update(Request $request, $item_cart_id)
     {
-        $item = ItemKeranjang::findOrFail($item_cart_id);
+        $item = ItemKeranjang::with('product')->findOrFail($item_cart_id);
+        $stok = (int) ($item->product->stok ?? 0);
 
-        if ($request->action == 'increment') {
-            $item->jumlah += 1;
-        } elseif ($request->action == 'decrement' && $item->jumlah > 1) {
-            $item->jumlah -= 1;
+        if (!$item->product || !$item->product->tersedia || $stok < 1) {
+            $item->delete();
+            return back()->with('error', 'Produk sudah tidak tersedia atau stok habis.');
         }
 
+        if ($request->filled('jumlah')) {
+            $request->validate([
+                'jumlah' => 'required|integer|min:1',
+            ]);
+
+            // Clipping di sisi server agar tidak pernah melebihi stok tersedia
+            $newQty = min(max((int) $request->jumlah, 1), $stok);
+        } else {
+            // Fallback jika masih menggunakan parameter action
+            $newQty = $item->jumlah;
+            if ($request->action === 'increment') {
+                $newQty = min($item->jumlah + 1, $stok);
+            } elseif ($request->action === 'decrement') {
+                $newQty = max($item->jumlah - 1, 1);
+            }
+        }
+
+        $item->jumlah = $newQty;
         $item->save();
-        return back();
+
+        return back()->with('success', 'Jumlah produk berhasil diperbarui.');
     }
 
     public function destroy($item_cart_id)

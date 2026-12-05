@@ -13,6 +13,7 @@ class Kategori extends Model
     protected $fillable = [
         'nama_kategori',
         'deskripsi',
+        'tersedia'
         
     ];
     public function category()
@@ -22,5 +23,14 @@ class Kategori extends Model
     public function produk()
     { 
         return $this->hasMany(Produk::class, 'category_id', 'category_id'); 
+    }
+
+    protected $casts = [
+    'tersedia' => 'boolean',
+    ];
+
+    public function scopeAktif($query)
+    {
+        return $query->where('tersedia', true);
     }
 }

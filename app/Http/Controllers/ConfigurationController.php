@@ -123,40 +123,43 @@ class ConfigurationController extends Controller
 
         return redirect()->back()->with('success', 'Hero banner berhasil diperbarui!');
     }
-public function updateToko(Request $request)
+    public function updateToko(Request $request)
     {
-        // 1. Validasi semua input dari form, termasuk input warna dan font
-        $request->validate([
+        // 1. Validasi semua input dari form, termasuk field informasi kontak dan operasional baru
+        $validated = $request->validate([
             'nama_toko'        => 'required|string|max:255',
             'alamat_toko'      => 'required|string',
-            'alamat_logo'      => 'nullable|url', // Memastikan input logo adalah URL yang valid
+            'nomor_telepon'    => 'required|string|max:100',
+            'email'            => 'required|email|max:255',
+            'hari_buka'        => 'required|string|max:255',
+            'jam_buka'         => 'required|string|max:255',
+            'alamat_logo'      => 'nullable|url',
             'alamat_font'      => 'nullable|string|max:255',
-            'warna_item'       => 'nullable|string|max:7', // Hex code warna biasanya 7 karakter (contoh: #FFFFFF)
+            'warna_item'       => 'nullable|string|max:7',
             'warna_navigator'  => 'nullable|string|max:7',
             'warna_background' => 'nullable|string|max:7',
             'warna_font'       => 'nullable|string|max:7',
         ]);
 
-        // 2. Ambil baris pertama dari tabel konfigurasi
-        $konfigurasi = Konfigurasi::first();
-        
-        // (Opsional/Keamanan) Jika tabel konfigurasi kebetulan masih benar-benar kosong, buat data baru
-        if (!$konfigurasi) {
-            $konfigurasi = new Konfigurasi();
-        }
-        
-        // 3. Update semua data berdasarkan input dari form
-        $konfigurasi->update([
-            'nama_toko'        => $request->nama_toko,
-            'alamat_toko'      => $request->alamat_toko,
-            'alamat_logo'      => $request->alamat_logo,
-            'alamat_font'      => $request->alamat_font,
-            'warna_item'       => $request->warna_item,
-            'warna_navigator'  => $request->warna_navigator,
-            'warna_background' => $request->warna_background,
-            'warna_font'       => $request->warna_font,
-            'updated_at'       => now(),
+        // 2. Ambil baris pertama dari tabel konfigurasi atau siapkan instance baru jika kosong
+        $konfigurasi = Konfigurasi::first() ?? new Konfigurasi();
+
+        // 3. Simpan perubahan menggunakan fill() + save() agar aman untuk record baru maupun lama
+        $konfigurasi->fill([
+            'nama_toko'        => trim($validated['nama_toko']),
+            'alamat_toko'      => trim($validated['alamat_toko']),
+            'nomor_telepon'    => trim($validated['nomor_telepon']),
+            'email'            => trim($validated['email']),
+            'hari_buka'        => trim($validated['hari_buka']),
+            'jam_buka'         => trim($validated['jam_buka']),
+            'alamat_logo'      => $validated['alamat_logo'] ?? null,
+            'alamat_font'      => $validated['alamat_font'] ?? null,
+            'warna_item'       => $validated['warna_item'] ?? null,
+            'warna_navigator'  => $validated['warna_navigator'] ?? null,
+            'warna_background' => $validated['warna_background'] ?? null,
+            'warna_font'       => $validated['warna_font'] ?? null,
         ]);
+        $konfigurasi->save();
 
         return back()->with('success', 'Profil dan tampilan toko berhasil diperbarui!');
     }

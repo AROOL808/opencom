@@ -19,5 +19,9 @@ class Konfigurasi extends Model
         'updated_at',
         'alamat_toko',
         'nama_toko',
+        'nomor_telepon',
+        'email',
+        'hari_buka',
+        'jam_buka',
     ];
 }

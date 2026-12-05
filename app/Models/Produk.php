@@ -18,10 +18,20 @@ class Produk extends Model
         'deskripsi',
         'category_id',
         'berat',
+        'tersedia'
         
     ];
     public function category()
     {
         return $this->belongsTo(Kategori::class, 'category_id', 'category_id');
+    }
+
+    protected $casts = [
+    'tersedia' => 'boolean',
+    ];
+
+    public function scopeAktif($query)
+    {
+        return $query->where('tersedia', true);
     }
 }

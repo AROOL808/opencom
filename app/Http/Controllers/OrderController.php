@@ -12,6 +12,8 @@ use App\Models\ItemKeranjang;
 use App\Models\Pengguna;
 use App\Services\RajaOngkirService;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
+use App\Models\Produk;
 
 class OrderController extends Controller
 {
@@ -212,7 +214,7 @@ class OrderController extends Controller
             return redirect()->route('orders.index')->with('success', 'Silakan transfer ke VA BCA: ' . $paymentResponse['data']['virtual_account_number']);
         }
 
-        dd('ERROR DARI KOMERCE CHECKOUT:', $grandTotal);
+        dd('ERROR DARI KOMERCE CHECKOUT:', $paymentResponse);
     }
     public function payNow($order_id)
     {
@@ -288,31 +290,64 @@ class OrderController extends Controller
         // 1. Ambil seluruh data JSON yang dikirim oleh Komerce
         $payload = $request->all();
 
-        // 2. Komerce biasanya mengirim 'order_id' (yang mana adalah order_another_id kita) 
-        // dan status pembayaran seperti 'PAID', 'SETTLED', atau 'SUCCESS'
-        // (Catatan: Sesuaikan nilai 'PAID' ini dengan dokumentasi webhook Komerce Anda)
-        
+        // 2. Cek apakah payload memuat order_id dan status pembayaran sukses
         if (isset($payload['order_id']) && isset($payload['status'])) {
-            
-            // Cek apakah statusnya sukses dibayar
-            if (strtoupper($payload['status']) === 'PAID' || strtoupper($payload['status']) === 'SUCCESS') {
-                
-                // Cari pesanan berdasarkan order_another_id
-                $pesanan = Pesanan::where('order_another_id', $payload['order_id'])->first();
+            $status = strtoupper($payload['status']);
 
-                if ($pesanan) {
+            if ($status === 'PAID' || $status === 'SUCCESS' || $status === 'SETTLED') {
+                return DB::transaction(function () use ($payload) {
+                    // Kunci baris pesanan untuk mencegah race condition jika webhook masuk bersamaan
+                    $pesanan = Pesanan::where('order_another_id', $payload['order_id'])
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$pesanan) {
+                        return response()->json([
+                            'status'  => 'error',
+                            'message' => 'Pesanan tidak ditemukan'
+                        ], 404);
+                    }
+
+                    // Cegah pengurangan stok berulang jika callback untuk pesanan ini sudah pernah diproses
+                    if (in_array($pesanan->status_pesanan, ['diproses', 'dikirim', 'selesai'])) {
+                        return response()->json([
+                            'status'  => 'success',
+                            'message' => 'Pesanan sudah diproses sebelumnya'
+                        ], 200);
+                    }
+
+                    // Ambil seluruh item yang dibeli pada pesanan ini
+                    $orderItems = ItemPesanan::where('order_id', $pesanan->getKey())->get();
+
+                    foreach ($orderItems as $item) {
+                        $produk = Produk::where('product_id', $item->product_id)
+                            ->lockForUpdate()
+                            ->first();
+
+                        if ($produk) {
+                            // Kurangi stok sesuai jumlah pembelian (dijaga agar tidak bernilai minus)
+                            $jumlahKurang = min((int) $produk->stok, (int) $item->jumlah);
+                            $produk->decrement('stok', $jumlahKurang);
+                        }
+                    }
+
                     // Ubah status pesanan menjadi diproses
                     $pesanan->update([
                         'status_pesanan' => 'diproses'
                     ]);
 
-                    // Beri tahu server Komerce bahwa kita sudah menerima datanya (HTTP 200 OK)
-                    return response()->json(['status' => 'success', 'message' => 'Status pesanan berhasil diperbarui'], 200);
-                }
-
-                return response()->json(['status' => 'error', 'message' => 'Pesanan tidak ditemukan'], 404);
+                    // Beri tahu server Komerce bahwa callback berhasil diterima (HTTP 200 OK)
+                    return response()->json([
+                        'status'  => 'success',
+                        'message' => 'Status pesanan diperbarui dan stok produk berhasil dikurangi'
+                    ], 200);
+                });
             }
         }
-        return response()->json(['status' => 'ignored', 'message' => 'Status bukan sukses'], 200);
+
+        return response()->json([
+            'status'  => 'ignored',
+            'message' => 'Status bukan sukses'
+        ], 200);
     }
 }

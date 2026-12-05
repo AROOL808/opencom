@@ -10,6 +10,10 @@
     $textColor = $konfig->warna_font ?? '#1f2937';
     $namaToko = $konfig->nama_toko ?? 'OpenCom.';
     $alamat = $konfig->alamat_toko ?? '-';
+    $nomor_telepon = $konfig->nomor_telepon ?? '-';
+    $email = $konfig->email ?? '-';
+    $hari_buka = $konfig->hari_buka ?? '-';
+    $jam_buka = $konfig->jam_buka ?? '-';
 @endphp
 
 <!DOCTYPE html>
@@ -52,13 +56,13 @@
     <!-- Terapkan Warna Navbar Dinamis pada Header -->
      <header class="bg-white w-full border-b border-gray-100 shadow-sm mb-4">
         <!-- Bagian Utama Header (Logo, Pencarian, Aksi) -->
-        <div class="container mx-auto px-4 py-4 flex items-center justify-between gap-6">
+        <div class="container mx-auto px-4 py-2 flex items-center justify-between gap-6">
             
             <!-- Logo / Nama Toko -->
             <a class="flex items-center gap-2 text-2xl font-black text-gray-900 shrink-0" href="{{ route('home') }}" title="{{ $namaToko }}">
                 @if($konfig && $konfig->alamat_logo)
                             <!-- Menampilkan Gambar Logo jika URL diisi -->
-                    <img src="{{ $konfig->alamat_logo }}" alt="{{ $namaToko }}" class="h-8 w-auto object-contain">
+                    <img src="{{ $konfig->alamat_logo }}" alt="{{ $namaToko }}" class="h-24 w-auto object-contain">
                 @else
                     <!-- Fallback Teks jika Logo kosong -->
                     <span class="text-2xl font-bold text-primary tracking-tight">{{ $namaToko }}</span>
@@ -121,7 +125,8 @@
                         </summary>
                         <div class="absolute right-0 w-48 mt-2 py-2 bg-white border border-gray-100 rounded-lg shadow-xl z-50">
                             <span class="block px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ session('username') }}</span>
-                            <a href="{{ route('orders.index') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Pesanan saya</a>
+                            <a style="display:flex;align-items:center" href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"><svg width="16" height="16" style="width:16px;height:16px;flex-shrink:0;margin-right:8px;color:#6b7280" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Profil Saya</a>
+                            <a style="display:flex;align-items:center" href="{{ route('orders.index') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"><svg width="16" height="16" style="width:16px;height:16px;flex-shrink:0;margin-right:8px;color:#6b7280" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12l1 14H5L6 7Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>Pesanan saya</a>
                             <form action="{{ route('logout') }}" method="POST" class="w-full">
                                 @csrf
                                 <button type="submit" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50">Keluar</button>
@@ -315,7 +320,7 @@
                                 <form action="{{ route('cart.add', $product->product_id) }}" method="POST" class="mt-2">
                                     @csrf
                                     <button type="button" 
-                                        onclick="openCartModal('{{ $product->product_id }}', '{{ addslashes($product->nama_produk) }}', '{{$product->berat}}', '{{$product->harga}}')" 
+                                        onclick="openCartModal( {{ $product->product_id }}, '{{ addslashes($product->nama_produk) }}', {{ $product->berat }}, {{ $product->harga }}, {{ $product->stok }}, {{ $cartQuantities[$product->product_id] ?? 0 }} )"
                                         class="mt-2 w-full bg-gray-50 hover:bg-primary hover:text-white border border-gray-200 text-gray-700 font-medium py-2 rounded-lg transition duration-200">
                                         Tambah
                                     </button>
@@ -370,7 +375,7 @@
                                         <form action="{{ route('cart.add', $product->product_id) }}" method="POST" class="mt-2">
                                             @csrf
                                             <button type="button" 
-                                                onclick="openCartModal('{{ $product->product_id }}', '{{ addslashes($product->nama_produk) }}', '{{$product->berat}}', '{{$product->harga}}')" 
+                                                onclick="openCartModal( {{ $product->product_id }}, '{{ addslashes($product->nama_produk) }}', {{ $product->berat }}, {{ $product->harga }}, {{ $product->stok }}, {{ $cartQuantities[$product->product_id] ?? 0 }} )"
                                                 class="mt-2 w-full bg-gray-50 hover:bg-primary hover:text-white border border-gray-200 text-gray-700 font-medium py-2 rounded-lg transition duration-200">
                                                 Tambah
                                             </button>
@@ -432,7 +437,7 @@
                                 <svg class="w-6 h-6 text-primary mr-4 mt-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                 <div>
                                     <strong class="block text-lg text-gray-900 mb-1">Jam Operasional</strong>
-                                    Senin - Minggu <br> Pukul 09:00 - 21:00 WIB
+                                    {{$hari_buka}} <br> {{$jam_buka}}
                                 </div>
                             </li>
                         </ul>
@@ -470,28 +475,22 @@
                        {{ $namaToko }} adalah fondasi untuk membangun toko online sesuai kebutuhan Anda. Mulai dengan lebih mudah, kembangkan dengan bebas, dan wujudkan ide bisnis Anda.
                     </p>
                 </div>
-                <!-- Quick Links -->
-                <div>
-                    <h4 class="text-gray-900 font-semibold mb-4">Tautan Cepat</h4>
-                    <ul class="space-y-2 text-sm text-gray-500">
-                        <li><a href="#" class="hover:text-primary transition">Tentang Kami</a></li>
-                        <li><a href="#" class="hover:text-primary transition">Kebijakan Privasi</a></li>
-                        <li><a href="#" class="hover:text-primary transition">Syarat & Ketentuan</a></li>
-                    </ul>
-                </div>
+            
                 <!-- Contact -->
+                <div>
+
+                </div>
                 <div>
                     <h4 class="text-gray-900 font-semibold mb-4">Hubungi Kami</h4>
                     <ul class="space-y-2 text-sm text-gray-500">
                         <li>Bantuan & Dukungan</li>
-                        <li>support@opencom.org</li>
-                        <li>+62 811 2222 3333</li>
+                        <li>{{$email}}</li>
+                        <li>{{$nomor_telepon}}</li>
                     </ul>
                 </div>
             </div>
             <div class="border-t border-gray-100 pt-8 flex flex-col md:flex-row justify-between items-center text-sm text-gray-400">
                 <p>&copy; {{ date('Y') }} OpenCom. All rights reserved.</p>
-                <p class="mt-2 md:mt-0">Dibuat dengan ❤️ oleh Senior Laravel Dev</p>
             </div>
         </div>
     </footer>
@@ -507,25 +506,31 @@
                 </button>
             </div>
             
-            <!-- Nama Produk Terpilih -->
-            <p id="modalProductName" class="text-gray-600 text-sm mb-5 font-medium truncate"></p>
-            <p id="modalProductPrice" class="text-gray-600 text-sm mb-5 font-medium truncate"></p>
-            <p id="modalProductWeight" class="text-gray-600 text-sm mb-5 font-medium truncate"></p>
+            <!-- Info Produk Terpilih -->
+            <p id="modalProductName" class="text-gray-800 text-base mb-1 font-semibold truncate"></p>
+            <p id="modalProductPrice" class="text-primary text-sm mb-1 font-bold"></p>
+            <p id="modalProductWeight" class="text-gray-500 text-xs mb-1"></p>
+            <p id="modalProductStock" class="text-gray-600 text-xs font-medium mb-4"></p>
 
+            <!-- Keterangan Jika Produk Sudah Ada di Keranjang -->
+            <div id="modalCartNotice" class="hidden mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
+                <span class="font-semibold">Info Keranjang:</span> Nilai yang terlihat saat ini sudah termasuk <strong id="existingQtyText">0</strong> item yang sebelumnya ada di keranjang Anda.
+            </div>
             
             <!-- Form Pengisian Jumlah -->
             <form id="formCartModal" method="POST" action="">
                 @csrf
+                <input type="hidden" name="mode" value="set">
                 <div class="mb-6">
-                    <label class="block text-sm font-semibold text-gray-700 mb-3">Atur Jumlah</label>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Total Jumlah di Keranjang</label>
                     <div class="flex items-center border border-gray-300 rounded-lg overflow-hidden w-32 shadow-sm">
-                        <button type="button" onclick="decrementQty()" class="px-4 py-2 bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-black transition font-bold text-lg">-</button>
+                        <button type="button" id="btnDecrement" onclick="decrementQty()" class="px-4 py-2 bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-black transition font-bold text-lg">-</button>
                         <input type="number" name="jumlah" id="inputQty" value="1" min="1" class="w-full text-center border-0 focus:ring-0 p-2 outline-none font-semibold text-gray-800" required readonly>
-                        <button type="button" onclick="incrementQty()" class="px-4 py-2 bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-black transition font-bold text-lg">+</button>
+                        <button type="button" id="btnIncrement" onclick="incrementQty()" class="px-4 py-2 bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-black transition font-bold text-lg">+</button>
                     </div>
                 </div>
                 
-                <button type="submit" class="w-full bg-primary hover:bg-indigo-700 text-white font-semibold py-3 rounded-lg shadow-md transition duration-300">
+                <button type="submit" id="btnConfirmCart" class="w-full bg-primary hover:bg-indigo-700 text-white font-semibold py-3 rounded-lg shadow-md transition duration-300">
                     Konfirmasi
                 </button>
             </form>
@@ -546,38 +551,89 @@
                 dropdown.classList.add('hidden');
             }
         });
-        function openCartModal(productId, productName, productWeight, productPrice) {
-            // 1. Tampilkan nama produk dan berat ke dalam modal
-            document.getElementById('modalProductName').innerText = productName;
-            document.getElementById('modalProductWeight').innerText = 'Berat : ' + productWeight + 'g';
-            document.getElementById('modalProductPrice').innerText = 'Rp.' + new Intl.NumberFormat('de-DE').format(productPrice);
-            
-            // 2. Buat URL dinamis sesuai ID produk dan setel ke action form
-            let baseUrl = "{{ url('/cart/add') }}";
-            document.getElementById('formCartModal').action = baseUrl + '/' + productId;
-            
-            // 3. Reset kuantitas ke 1 setiap kali modal dibuka
-            document.getElementById('inputQty').value = 1;
-            
-            // 4. Buka modal
-            document.getElementById('modalKeranjang').classList.remove('hidden');
+        let maxStock = 1;
+
+    function openCartModal(productId, productName, productWeight, productPrice, productStock, existingQty = 0) {
+        maxStock = parseInt(productStock) || 0;
+        let inCart = parseInt(existingQty) || 0;
+
+        // 1. Tampilkan informasi produk & sisa stok
+        document.getElementById('modalProductName').innerText = productName;
+        document.getElementById('modalProductWeight').innerText = 'Berat : ' + productWeight + 'g';
+        document.getElementById('modalProductPrice').innerText = 'Rp ' + new Intl.NumberFormat('id-ID').format(productPrice);
+        document.getElementById('modalProductStock').innerText = 'Stok tersedia : ' + maxStock + ' pcs';
+
+        // 2. Setel URL action form
+        let baseUrl = "{{ url('/cart/add') }}";
+        document.getElementById('formCartModal').action = baseUrl + '/' + productId;
+
+        // 3. Tampilkan atau sembunyikan keterangan jumlah yang sudah ada di keranjang
+        let noticeBox = document.getElementById('modalCartNotice');
+        let btnConfirm = document.getElementById('btnConfirmCart');
+        let inputQty = document.getElementById('inputQty');
+
+        if (inCart > 0) {
+            document.getElementById('existingQtyText').innerText = inCart + ' pcs';
+            noticeBox.classList.remove('hidden');
+            btnConfirm.innerText = 'Perbarui Keranjang';
+        } else {
+            noticeBox.classList.add('hidden');
+            btnConfirm.innerText = 'Konfirmasi';
         }
 
-        function closeCartModal() {
-            document.getElementById('modalKeranjang').classList.add('hidden');
+        // 4. Setel nilai awal input (mulai dari jumlah di keranjang jika sudah ada, atau 1 jika belum)
+        if (maxStock > 0) {
+            let initialQty = inCart > 0 ? Math.min(inCart, maxStock) : 1;
+            inputQty.value = initialQty;
+            inputQty.max = maxStock;
+            btnConfirm.disabled = false;
+            btnConfirm.classList.remove('opacity-50', 'cursor-not-allowed');
+        } else {
+            inputQty.value = 0;
+            inputQty.max = 0;
+            btnConfirm.disabled = true;
+            btnConfirm.classList.add('opacity-50', 'cursor-not-allowed');
         }
 
-        function incrementQty() {
-            let input = document.getElementById('inputQty');
-            input.value = parseInt(input.value) + 1;
-        }
+        updateQtyButtons();
+        document.getElementById('modalKeranjang').classList.remove('hidden');
+    }
 
-        function decrementQty() {
-            let input = document.getElementById('inputQty');
-            if (parseInt(input.value) > 1) {
-                input.value = parseInt(input.value) - 1;
-            }
+    function closeCartModal() {
+        document.getElementById('modalKeranjang').classList.add('hidden');
+    }
+
+    function updateQtyButtons() {
+        let currentQty = parseInt(document.getElementById('inputQty').value) || 0;
+        let btnMinus = document.getElementById('btnDecrement');
+        let btnPlus = document.getElementById('btnIncrement');
+
+        btnMinus.disabled = currentQty <= 1;
+        btnPlus.disabled = currentQty >= maxStock;
+
+        btnMinus.classList.toggle('opacity-40', currentQty <= 1);
+        btnMinus.classList.toggle('cursor-not-allowed', currentQty <= 1);
+        btnPlus.classList.toggle('opacity-40', currentQty >= maxStock);
+        btnPlus.classList.toggle('cursor-not-allowed', currentQty >= maxStock);
+    }
+
+    function incrementQty() {
+        let input = document.getElementById('inputQty');
+        let currentQty = parseInt(input.value) || 0;
+        if (currentQty < maxStock) {
+            input.value = currentQty + 1;
+            updateQtyButtons();
         }
+    }
+
+    function decrementQty() {
+        let input = document.getElementById('inputQty');
+        let currentQty = parseInt(input.value) || 0;
+        if (currentQty > 1) {
+            input.value = currentQty - 1;
+            updateQtyButtons();
+        }
+    }
     </script>
 </body>
 </html>

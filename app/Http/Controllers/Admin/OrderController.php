@@ -34,17 +34,65 @@ class OrderController extends Controller
             'status_pesanan' => 'required|in:menunggu_pembayaran,diproses,dikirim,selesai,dibatalkan'
         ]);
 
-        $pesanan = Pesanan::findOrFail($order_id);
-        $statusLama = $pesanan->status_pesanan;
         $statusBaru = $request->status_pesanan;
+        $statusLama = null;
 
-        $pesanan->update([
-            'status_pesanan' => $statusBaru
-        ]);
+        try {
+            DB::transaction(function () use ($order_id, $statusBaru, &$statusLama) {
+                $pesanan = Pesanan::lockForUpdate()->findOrFail($order_id);
+                $statusLama = $pesanan->status_pesanan;
+
+                if ($statusLama === $statusBaru) {
+                    return;
+                }
+
+                $statusTerpotong = ['diproses', 'dikirim', 'selesai'];
+                $wasDeducted = in_array($statusLama, $statusTerpotong);
+                $willBeDeducted = in_array($statusBaru, $statusTerpotong);
+
+                $orderItems = ItemPesanan::where('order_id', $pesanan->getKey())->get();
+
+                // 1. Pesanan dibatalkan / dikembalikan ke belum dibayar dari status aktif -> Increment stok
+                if ($wasDeducted && !$willBeDeducted) {
+                    foreach ($orderItems as $item) {
+                        $produk = Produk::where('product_id', $item->product_id)
+                            ->lockForUpdate()
+                            ->first();
+
+                        if ($produk) {
+                            $produk->increment('stok', (int) $item->jumlah);
+                        }
+                    }
+                }
+
+                // 2. Pesanan diaktifkan kembali (dibatalkan/menunggu_pembayaran -> diproses/dikirim/selesai) -> Decrement stok
+                if (!$wasDeducted && $willBeDeducted) {
+                    foreach ($orderItems as $item) {
+                        $produk = Produk::where('product_id', $item->product_id)
+                            ->lockForUpdate()
+                            ->first();
+
+                        if (!$produk || $produk->stok < $item->jumlah) {
+                            $namaProduk = $produk->nama_produk ?? 'Produk';
+                            $sisaStok = $produk->stok ?? 0;
+                            throw new \RuntimeException("Gagal mengubah status: stok {$namaProduk} tidak mencukupi (tersedia: {$sisaStok}, dibutuhkan: {$item->jumlah}).");
+                        }
+
+                        $produk->decrement('stok', (int) $item->jumlah);
+                    }
+                }
+
+                $pesanan->update([
+                    'status_pesanan' => $statusBaru
+                ]);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         // Berikan pesan sukses yang spesifik jika pesanan dibatalkan (revoke otomatis)
         if ($statusBaru === 'dibatalkan' && $statusLama !== 'dibatalkan') {
-            return back()->with('success', 'Pesanan berhasil dibatalkan (Revoke otomatis). Kalkulasi pendapatan pada Blockchain telah disesuaikan.');
+            return back()->with('success', 'Pesanan berhasil dibatalkan (Revoke otomatis). Stok produk dan kalkulasi pendapatan pada Blockchain telah disesuaikan.');
         }
 
         return back()->with('success', 'Status pesanan berhasil diperbarui.');
